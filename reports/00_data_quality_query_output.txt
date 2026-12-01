@@ -1,0 +1,284 @@
+
+### 1.1 pk_uniqueness
+                                          tbl  n_rows  n_distinct_pk  pk_dupes
+                                       orders   99441          99441         0
+                                    customers   99441          99441         0
+        order_items (order_id, order_item_id)  112650         112650         0
+order_payments (order_id, payment_sequential)  103886         103886         0
+                    order_reviews (review_id)   99224          98410       814
+          order_reviews (review_id, order_id)   99224          99224         0
+                                     products   32951          32951         0
+                                      sellers    3095           3095         0
+                     geolocation (zip prefix) 1000163          19015    981148
+                         category_translation      71             71         0
+
+### 1.2 key_null_rates
+                 tbl                         col       n  n_null  pct_null
+            products       product_category_name   32951     610      1.85
+category_translation       product_category_name      71       0      0.00
+           customers                 customer_id   99441       0      0.00
+           customers          customer_unique_id   99441       0      0.00
+           customers    customer_zip_code_prefix   99441       0      0.00
+         geolocation geolocation_zip_code_prefix 1000163       0      0.00
+         order_items                    order_id  112650       0      0.00
+         order_items               order_item_id  112650       0      0.00
+         order_items                  product_id  112650       0      0.00
+         order_items                   seller_id  112650       0      0.00
+      order_payments                    order_id  103886       0      0.00
+      order_payments          payment_sequential  103886       0      0.00
+       order_reviews                    order_id   99224       0      0.00
+       order_reviews                   review_id   99224       0      0.00
+       order_reviews                review_score   99224       0      0.00
+              orders                 customer_id   99441       0      0.00
+              orders                    order_id   99441       0      0.00
+              orders    order_purchase_timestamp   99441       0      0.00
+              orders                order_status   99441       0      0.00
+            products                  product_id   32951       0      0.00
+             sellers                   seller_id    3095       0      0.00
+             sellers      seller_zip_code_prefix    3095       0      0.00
+
+### 2.1 fk_orphans
+                                                  fk  orphans  child_rows
+                     orders.customer_id -> customers        0       99441
+                      order_items.order_id -> orders        0      112650
+                  order_items.product_id -> products        0      112650
+                    order_items.seller_id -> sellers        0      112650
+                   order_payments.order_id -> orders        0      103886
+                    order_reviews.order_id -> orders        0       99224
+products.category (non-null) -> category_translation       13       32341
+                        customers.zip -> geolocation      278       99441
+                          sellers.zip -> geolocation        7        3095
+
+### 2.2 categories_missing_translation
+                        product_category_name  n_products
+portateis_cozinha_e_preparadores_de_alimentos          10
+                                     pc_gamer           3
+
+### 2.3 parent_coverage
+                    what     n  of_total
+    orders with >=1 item 98666     99441
+ orders with >=1 payment 99440     99441
+  orders with >=1 review 98673     99441
+customers with >=1 order 99441     99441
+   sellers with >=1 item  3095      3095
+
+### 2.3b orders_without_items_by_status
+order_status  n_orders
+ unavailable       603
+    canceled       164
+     created         5
+    invoiced         2
+     shipped         1
+
+### 2.3c payments_of_orders_without_items
+ orders  payment_value
+    775      162591.95
+
+### 2.4 orders_per_customer_id
+ n_orders  n_customer_ids
+        1           99441
+
+### 3.1 trap1_customer_id_vs_unique_id
+ n_customer_ids  n_people  repeaters_by_customer_id  repeaters_by_unique_id  repeat_rate_pct_by_unique_id
+          99441     96096                         0                    2997                          3.12
+
+### 3.1b customer_ids_per_person
+ n_ids  n_people
+     1     93099
+     2      2745
+     3       203
+     4        30
+     5         8
+     6         6
+     7         3
+     9         1
+    17         1
+
+### 3.2 trap2_fanout_revenue
+ payments_direct  payments_after_naive_join  inflation_pct  orders_rows  rows_after_naive_join  rows_order_level_join  payments_order_level_join
+     16008872.12                20308134.71          26.86        99441                 117601                  98665                15846280.17
+
+### 3.2b fanout_order_shapes
+ orders_multi_item  orders_multi_payment  max_items_per_order  max_payments_per_order
+              9803                  2961                   21                      29
+
+### 3.3 trap3_review_duplicates
+ review_rows  orders_reviewed  orders_with_2plus_reviews  max_reviews_per_order  review_ids_on_2plus_orders
+       99224            98673                        547                      3                         789
+
+### 3.3b review_dedupe_effect
+ rows_after_dedupe  avg_score_raw  avg_score_deduped  dup_orders_with_conflicting_scores
+             98673         4.0864             4.0863                                 202
+
+### 3.4 trap4_geolocation_multiplicity
+ n_zip_prefixes  min_rows_per_zip  median_rows_per_zip  max_rows_per_zip  customer_rows  rows_after_naive_join  rows_after_aggregated_left_join
+          19015                 1                 29.0              1146          99441               15083455                            99441
+
+### 3.4b geolocation_exact_duplicates_and_bad_coords
+ exact_duplicate_rows  rows_outside_brazil
+               261831                   42
+
+### 3.5 trap5_delivery_metric_eligibility
+order_status  n_orders  has_delivered_date  has_both_dates
+   delivered     96478               96470           96470
+     shipped      1107                   0               0
+    canceled       625                   6               6
+ unavailable       609                   0               0
+    invoiced       314                   0               0
+  processing       301                   0               0
+     created         5                   0               0
+    approved         2                   0               0
+
+### 3.5b delivery_date_anomalies
+ delivered_missing_customer_date  delivered_missing_carrier_date  delivered_missing_approved  not_delivered_but_has_date  delivered_before_purchase  carrier_before_purchase  customer_before_carrier  approved_before_purchase
+                               8                               2                          14                           6                          0                      166                       23                         0
+
+### 3.5c clean_delivery_sample
+ eligible_orders  pct_of_all_orders
+           96470              97.01
+
+### 3.6 trap6_orders_per_month
+     month  n_orders default_window
+2016-09-01         4            OUT
+2016-10-01       324            OUT
+2016-12-01         1            OUT
+2017-01-01       800             in
+2017-02-01      1780             in
+2017-03-01      2682             in
+2017-04-01      2404             in
+2017-05-01      3700             in
+2017-06-01      3245             in
+2017-07-01      4026             in
+2017-08-01      4331             in
+2017-09-01      4285             in
+2017-10-01      4631             in
+2017-11-01      7544             in
+2017-12-01      5673             in
+2018-01-01      7269             in
+2018-02-01      6728             in
+2018-03-01      7211             in
+2018-04-01      6939             in
+2018-05-01      6873             in
+2018-06-01      6167             in
+2018-07-01      6292             in
+2018-08-01      6512             in
+2018-09-01        16            OUT
+2018-10-01         4            OUT
+
+### 3.6b window_coverage
+        first_order          last_order  in_window  total  pct_in_window
+2016-09-04 21:15:19 2018-10-17 17:30:18      99092  99441          99.65
+
+### 3.7 trap7_typo_columns
+               column_name data_type
+product_description_lenght    BIGINT
+       product_name_lenght    BIGINT
+
+### 3.8 trap8_count_distinct_after_join
+ count_star  distinct_orders  distinct_sellers  overcount_factor
+     117601            98665              3095             1.192
+
+### 4.1 funnel_pk_and_nulls
+         tbl  n_rows  n_distinct_pk  pk_dupes  null_mql_id  null_seller_id  null_date  null_origin
+         mql    8000           8000         0            0            <NA>          0           60
+closed_deals     842            842         0            0               0          0         <NA>
+
+### 4.2 funnel_seller_id_unique_in_deals
+ deal_rows  distinct_sellers  seller_dupes
+       842               842             0
+
+### 4.3 funnel_fk_orphans
+                               fk  orphans  child_rows
+       closed_deals.mql_id -> mql        0         842
+closed_deals.seller_id -> sellers      462         842
+
+### 4.4 funnel_conversion_and_sales_activity
+ mqls  deals  conversion_pct  won_sellers  won_sellers_with_sales  pct_with_sales
+ 8000    842           10.53          842                     380           45.13
+
+### 4.5 funnel_dates
+ first_mql   last_mql           first_won            last_won          last_order  won_before_first_contact
+2017-06-14 2018-05-31 2017-12-05 02:00:00 2018-11-14 18:04:19 2018-10-17 17:30:18                         1
+
+### 4.6 funnel_mql_per_month
+     month  mqls  deals_from_these_mqls
+2017-06-01     4                      0
+2017-07-01   239                      2
+2017-08-01   386                      9
+2017-09-01   312                      7
+2017-10-01   416                     14
+2017-11-01   445                     18
+2017-12-01   200                     11
+2018-01-01  1141                    152
+2018-02-01  1028                    149
+2018-03-01  1174                    167
+2018-04-01  1352                    183
+2018-05-01  1303                    130
+
+### 4.7 funnel_closed_deals_null_rates
+                             col  pct_null
+declared_monthly_revenue_is_zero      94.7
+                     has_company      92.5
+                        has_gtin      92.4
+                   average_stock      92.2
+   declared_product_catalog_size      91.8
+          lead_behaviour_profile      21.0
+                   business_type       1.2
+                       lead_type       0.7
+                business_segment       0.1
+        declared_monthly_revenue       0.0
+
+### 4.8 funnel_origin_nulls
+           origin  mqls
+   organic_search  2296
+      paid_search  1586
+           social  1350
+          unknown  1099
+   direct_traffic   499
+            email   493
+         referral   284
+            other   150
+          display   118
+other_publicities    65
+           (null)    60
+
+### 4.9 funnel_unmatched_sellers_by_won_month
+ won_month  deals  in_sellers_table  not_in_sellers_table
+2017-12-01      3                 1                     2
+2018-01-01     73                41                    32
+2018-02-01    113                61                    52
+2018-03-01    147                74                    73
+2018-04-01    207               104                   103
+2018-05-01    122                64                    58
+2018-06-01     57                23                    34
+2018-07-01     37                10                    27
+2018-08-01     33                 2                    31
+2018-09-01     23                 0                    23
+2018-10-01     21                 0                    21
+2018-11-01      6                 0                     6
+
+### 5.1 ab_pk_and_nulls
+ n_rows  distinct_users  user_id_dupes  null_user_id  null_test_group  null_converted  null_total_ads  null_most_ads_day  null_most_ads_hour
+ 588101          588101              0             0                0               0               0                  0                   0
+
+### 5.2 ab_users_in_both_groups
+ users_in_2plus_groups
+                     0
+
+### 5.3 ab_group_sizes
+test_group  n_users  pct_of_users
+        ad   564577          96.0
+       psa    23524           4.0
+
+### 5.4 ab_value_domains
+ min_total_ads  median_total_ads  max_total_ads  total_ads_zero_or_less  min_hour  max_hour  n_days                                                           days
+             1              13.0           2065                       0         0        23       7 Friday, Monday, Saturday, Sunday, Thursday, Tuesday, Wednesday
+
+### 5.5 ab_exposure_balance
+test_group  mean_total_ads  median_total_ads  p90_total_ads modal_day  modal_hour
+        ad           24.82              13.0           56.0    Friday          13
+       psa           24.76              12.0           59.0  Thursday          13
+
+### 5.6 ab_srm_vs_96_4
+  n_ad  n_psa    exp_ad  exp_psa  chi2
+564577  23524 564576.96 23524.04   0.0
