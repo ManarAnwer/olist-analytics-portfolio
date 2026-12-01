@@ -125,7 +125,7 @@ data/raw/                 Kaggle CSVs go here (git-ignored)
 
 ## Limits worth knowing
 
-- The data is 2016–2018, Brazilian, and about products shipped by carriers, not services delivered in person. The methods transfer; the numbers do not.
+- The data is 2016–2018, Brazilian, and about products shipped by carriers.
 - Findings 1–3 are observational. Finding 4 is randomized, but its subgroup result is exploratory.
 - The A/B dataset has no timestamps, so novelty effects and early peeking cannot be checked.
 
